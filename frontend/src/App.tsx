@@ -1,8 +1,31 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+
+interface Trade {
+    hash: string;
+    type: string;
+    token: string;
+    amount: string;
+}
 
 function App() {
     const [depositAmount, setDepositAmount] = useState("")
-    // const [connected, setConnected] = useState(false)
+    const [targetData, setTargetData] = useState<any>(null)
+
+    useEffect(() => {
+        // Poll for target data
+        const fetchData = async () => {
+            try {
+                const res = await fetch('/api/target');
+                const data = await res.json();
+                setTargetData(data);
+            } catch (e) {
+                console.error("Failed to fetch target", e);
+            }
+        };
+        fetchData();
+        const interval = setInterval(fetchData, 5000); // Live poll
+        return () => clearInterval(interval);
+    }, []);
 
     const handleDeposit = () => {
         console.log("Deposit Signal:", depositAmount);
@@ -30,27 +53,30 @@ function App() {
                     <h2 className="text-coral" style={{ marginTop: 0 }}>TARGET_ACQUISITION</h2>
 
                     <div style={{ display: 'flex', gap: '1rem', marginTop: '2rem' }}>
-                        <div style={{ width: '120px', height: '120px', background: 'var(--grid)', border: '1px dashed var(--text-dim)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            {/* Placeholder until real image */}
-                            <span className="mono text-dim">NO_IMG</span>
+                        <div style={{ width: '120px', height: '120px', background: 'var(--grid)', border: '1px dashed var(--text-dim)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            {targetData?.pfpUrl ? (
+                                <img src={targetData.pfpUrl} alt="Target" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            ) : (
+                                <span className="mono text-dim">NO_IMG</span>
+                            )}
                         </div>
                         <div>
-                            <div className="mono" style={{ marginBottom: '0.5rem' }}>HANDLE: <span className="text-tanz">@swim</span></div>
-                            <div className="mono" style={{ marginBottom: '0.5rem' }}>FID: <span className="text-tanz">268455</span></div>
+                            <div className="mono" style={{ marginBottom: '0.5rem' }}>HANDLE: <span className="text-tanz">@{targetData?.username || "LOADING..."}</span></div>
+                            <div className="mono" style={{ marginBottom: '0.5rem' }}>FID: <span className="text-tanz">{targetData?.fid || "..."}</span></div>
                             <div className="mono" style={{ marginBottom: '0.5rem' }}>STATUS: <span className="text-coral blink">TRACKING_ACTIVE</span></div>
                             <div className="mono">LAST_PING: <span className="text-dim">124ms</span></div>
                         </div>
                     </div>
 
                     <div style={{ marginTop: '2rem', borderTop: '1px solid var(--text-dim)', paddingTop: '1rem' }}>
-                        <h3 className="mono" style={{ fontSize: '1rem' }}>BIO_METRICS</h3>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                            <div className="mono text-dim" style={{ fontSize: '0.8rem' }}>
-                                TRADES_24H: <span className="text-main">0</span>
-                            </div>
-                            <div className="mono text-dim" style={{ fontSize: '0.8rem' }}>
-                                P_L_RATIO: <span className="text-main">--</span>
-                            </div>
+                        <h3 className="mono" style={{ fontSize: '1rem' }}>RECENT_INTERCEPTIONS</h3>
+                        <div style={{ maxHeight: '150px', overflowY: 'auto', fontSize: '0.8rem' }} className="mono">
+                            {targetData?.recentTrades?.map((t: Trade, i: number) => (
+                                <div key={i} style={{ marginBottom: '5px', paddingBottom: '5px', borderBottom: '1px solid #222' }}>
+                                    <span className={t.type === 'BUY' ? 'text-coral' : 'text-tanz'}>[{t.type}]</span> {t.amount} {t.token} <span className="text-dim"> // {t.hash}</span>
+                                </div>
+                            ))}
+                            {!targetData && <div className="text-dim">SCANNING_CHAIN...</div>}
                         </div>
                     </div>
                 </section>
