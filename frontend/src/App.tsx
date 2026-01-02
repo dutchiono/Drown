@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 // Note: In real app, use Wagmi hooks (useContractWrite)
 // For scaffolding, we just show the UI structure
 
