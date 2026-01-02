@@ -38,12 +38,15 @@ let vaultContract;
 try {
     const artifact = require(ABI_PATH);
     const provider = new ethers.JsonRpcProvider(RPC_URL);
-    // Only connect signer if we have a key
-    if (PRIVATE_KEY) {
+
+    // Only connect signer if we have a valid key (check length)
+    if (PRIVATE_KEY && PRIVATE_KEY.length > 60 && !PRIVATE_KEY.includes("0x...")) {
         const wallet = new ethers.Wallet(PRIVATE_KEY, provider);
         vaultContract = new ethers.Contract(VAULT_ADDRESS, artifact.abi, wallet);
+        console.log("Vault Contract: Connected (Read/Write)");
     } else {
         vaultContract = new ethers.Contract(VAULT_ADDRESS, artifact.abi, provider);
+        console.log("Vault Contract: Connected (Read-Only)");
     }
 } catch (e) {
     console.warn("Contract ABI not found or Provider Error. Skipping contract init.", e.message);
