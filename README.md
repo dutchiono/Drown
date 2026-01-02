@@ -1,92 +1,36 @@
-# Farcaster Copytrading Vault
+# DROWN // SYSTEM
 
-A mathematically sound, non-custodial(ish) Copytrading Vault.
-Users deposit ETH, receive Shares. A Bot (Manager) copies trades from a Target.
-Withdrawals are "In-Kind" (proportional basket of assets) to ensure solvency without Oracles.
+Automated Farcaster Copy-Trading Vault.
+Deployed at: **[https://drown.bushleague.xyz](https://drown.bushleague.xyz)**
 
-## Structure
-- `contracts/`: Solidity Smart Contracts (Hardhat).
-- `backend/`: Node.js Service (Neynar Webhook Listener + Vault Executor).
-- `frontend/`: React MiniApp (Deposit/Withdraw UI).
+## System Status
+- **Frontend**: React/Vite (Target Monitor & Vault Controls)
+- **Backend**: Express (API Proxy, Webhooks, Transaction Manager)
+- **Vault**: Solidity Smart Contract (Deposits, Swaps, Share Calculation)
 
-## 1. Contracts (The Core)
-The Vault logic is verified by Invariant Tests.
+## Target
+Tracking **@swim** (FID: `268455`).
+System automatically mirrors swaps made by this target.
 
-```bash
-cd contracts
-npm install
-npx hardhat test
-```
-**Key Invariants Verified:**
-1. **Solvency**: Total Shares always track user deposits.
-2. **In-Kind Redemption**: Withdrawal returns exact % of ETH and Tokens.
-3. **Safety**: Manager cannot withdraw funds, only Swap.
-
-## 2. Backend (The Manager)
-Listens for Neynar Webhooks and calls `executeSwap` on the Vault.
-
-```bash
-cd backend
-npm install
-# Edit .env (See .env.example)
-npm start
+## Deployment
+Automated via Powershell:
+```powershell
+./deploy_to_server.ps1
 ```
 
-## 3. Frontend (The UI)
-User interface for specific Vault interaction.
+## Server Configuration (BushLeague.xyz)
+- **Path**: `/var/www/drown`
+- **Nginx**: Handles SSL and Reverse Proxy (`/api` -> `localhost:4000`)
+- **PM2**: Manages Backend process (`copytrader-backend`)
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+### Secrets (`backend/.env`)
+Required on server:
+- `MANAGER_PRIVATE_KEY`: (Wallet w/ permissions to execute swaps)
+- `NEYNAR_API_KEY`: (For fetching Farcaster user data)
+- `RPC_URL`: (Base/Optimism Provider)
+- `VAULT_ADDRESS`: (Deployed Contract)
 
-## Next Steps for Production
-1. Deploy `CopyVault.sol` to Base Mainnet.
-2. Verify Contract on Basescan.
-3. Set `VAULT_ADDRESS` in `backend/.env`.
-4. Register Neynar Webhook pointing to `backend/api/webhook`.
-
-## 6. Server Deployment (Bare Metal / Shared)
-
-**Prerequisites on Server:**
-- Node.js 18+
-- Nginx
-- PM2 (`npm install -g pm2`)
-
-**A. DNS Setup**
-- Point `drown.bushleague.xyz` (A Record) to your Server IP.
-
-**B. Deploy Code**
-```bash
-# On your Server (Logged in as root)
-cd /root
-git clone <YOUR_REPO_URL> drown_app
-cd drown_app
-
-# 1. Backend
-cd backend
-npm install
-cp .env.example .env # EDIT THIS FILE
-pm2 start ../ecosystem.config.js
-
-# 2. Frontend (Static Build)
-cd ../frontend
-npm install
-npm run build
-# Files are now in /root/drown_app/frontend/dist/
-```
-
-**C. Nginx Configuration (Safety Check)**
-1. Review `deployment/drown_bushleague_xyz.conf`. 
-   - Ensure `root` path matches where you cloned the repo (e.g., `/home/user/drown_app/frontend/dist`).
-2. **Check for conflicts**: `ls /etc/nginx/sites-enabled/`
-3. Link and Restart:
-```bash
-sudo cp deployment/drown_bushleague_xyz.conf /etc/nginx/sites-available/drown_bushleague_xyz
-sudo ln -s /etc/nginx/sites-available/drown_bushleague_xyz /etc/nginx/sites-enabled/
-sudo nginx -t # VERIFY CONFIG IS VALID
-sudo systemctl reload nginx
-```
-
-
+## Architecture
+1. **Frontend** polls `/api/target` for User Data & Recent Trades.
+2. **Backend** listens for Webhooks (`/api/webhook`) from Neynar (Future Impl).
+3. **Backend** executes `executeSwap()` on **Vault** when target trades.

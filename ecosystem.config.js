@@ -1,6 +1,6 @@
 module.exports = {
     apps: [{
-        name: "copytrader-backend",
+        name: "drown",
         cwd: "./backend",
         script: "index.js",
         env: {

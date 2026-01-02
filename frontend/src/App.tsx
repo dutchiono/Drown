@@ -5,11 +5,25 @@ interface Trade {
     type: string;
     token: string;
     amount: string;
+    timestamp: number;
+}
+
+const formatTimeAgo = (ms: number) => {
+    if (ms < 0) return "NEVER";
+    if (ms < 1000) return `${ms}ms`;
+    const s = Math.floor(ms / 1000);
+    if (s < 60) return `${s}s ago`;
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m}m ago`;
+    const h = Math.floor(m / 60);
+    return `${h}h ago`;
 }
 
 function App() {
     const [depositAmount, setDepositAmount] = useState("")
     const [targetData, setTargetData] = useState<any>(null)
+    const [copied, setCopied] = useState(false)
+    const [inputVal, setInputVal] = useState("")
 
     useEffect(() => {
         // Poll for target data
@@ -17,28 +31,49 @@ function App() {
             try {
                 const res = await fetch('/api/target');
                 const data = await res.json();
-                setTargetData(data);
+                setTargetData(data); // Expects { targets: [], operatorWallet: {} }
             } catch (e) {
                 console.error("Failed to fetch target", e);
             }
         };
         fetchData();
-        const interval = setInterval(fetchData, 5000); // Live poll
+        const interval = setInterval(fetchData, 2000);
         return () => clearInterval(interval);
     }, []);
+
+    const copyAddress = () => {
+        if (targetData?.operatorWallet?.address) {
+            navigator.clipboard.writeText(targetData.operatorWallet.address);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        }
+    }
 
     const handleDeposit = () => {
         console.log("Deposit Signal:", depositAmount);
         // TODO: Wagmi logic
     }
 
+    const handleTrack = async () => {
+        if (!inputVal) return;
+        try {
+            await fetch('/api/targets', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ fid: inputVal })
+            });
+            setInputVal("");
+        } catch (e) {
+            console.error("Failed to add target", e);
+        }
+    }
+
     return (
         <div className="container">
-            {/* HEADER */}
             <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '3rem', borderBottom: '1px solid var(--tanzanite)', paddingBottom: '1rem' }}>
                 <div>
                     <h1 style={{ margin: 0, fontSize: '2.5rem' }}>DROWN <span className="text-coral">//</span> SYSTEM</h1>
-                    <span className="mono text-tanz" style={{ fontSize: '0.9rem' }}>V.1.0.4 [STABLE]</span>
+                    <span className="mono text-tanz" style={{ fontSize: '0.9rem' }}>TRIDENT_EXECUTION_NODE [ACTIVE]</span>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                     <div className="mono text-dim">OPERATOR_ID</div>
@@ -52,38 +87,91 @@ function App() {
                 <section className="panel" style={{ borderColor: 'var(--coral)' }}>
                     <h2 className="text-coral" style={{ marginTop: 0 }}>TARGET_ACQUISITION</h2>
 
-                    <div style={{ display: 'flex', gap: '1rem', marginTop: '2rem' }}>
-                        <div style={{ width: '120px', height: '120px', background: 'var(--grid)', border: '1px dashed var(--text-dim)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            {targetData?.pfpUrl ? (
-                                <img src={targetData.pfpUrl} alt="Target" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                            ) : (
-                                <span className="mono text-dim">NO_IMG</span>
-                            )}
-                        </div>
-                        <div>
-                            <div className="mono" style={{ marginBottom: '0.5rem' }}>HANDLE: <span className="text-tanz">@{targetData?.username || "LOADING..."}</span></div>
-                            <div className="mono" style={{ marginBottom: '0.5rem' }}>FID: <span className="text-tanz">{targetData?.fid || "..."}</span></div>
-                            <div className="mono" style={{ marginBottom: '0.5rem' }}>STATUS: <span className="text-coral blink">TRACKING_ACTIVE</span></div>
-                            <div className="mono">LAST_PING: <span className="text-dim">124ms</span></div>
-                        </div>
+                    {/* ADD TARGET FORM */}
+                    <div style={{ marginBottom: '2rem', display: 'flex', gap: '10px' }}>
+                        <input
+                            placeholder="Enter Username or FID"
+                            value={inputVal}
+                            onChange={(e) => setInputVal(e.target.value)}
+                            style={{ background: 'transparent', border: '1px solid var(--text-dim)', color: 'white', padding: '5px', fontFamily: 'monospace', flex: 1 }}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') handleTrack();
+                            }}
+                        />
+                        <button className="btn-primary" onClick={handleTrack} style={{ padding: '5px 10px', fontSize: '0.7rem' }}>TRACK</button>
                     </div>
 
-                    <div style={{ marginTop: '2rem', borderTop: '1px solid var(--text-dim)', paddingTop: '1rem' }}>
-                        <h3 className="mono" style={{ fontSize: '1rem' }}>RECENT_INTERCEPTIONS</h3>
-                        <div style={{ maxHeight: '150px', overflowY: 'auto', fontSize: '0.8rem' }} className="mono">
-                            {targetData?.recentTrades?.map((t: Trade, i: number) => (
-                                <div key={i} style={{ marginBottom: '5px', paddingBottom: '5px', borderBottom: '1px solid #222' }}>
-                                    <span className={t.type === 'BUY' ? 'text-coral' : 'text-tanz'}>[{t.type}]</span> {t.amount} {t.token} <span className="text-dim"> // {t.hash}</span>
+                    <div style={{ maxHeight: '600px', overflowY: 'auto' }}>
+                        {targetData?.targets?.length > 0 ? (
+                            targetData.targets.map((target: any) => (
+                                <div key={target.fid} style={{ marginBottom: '2rem', borderBottom: '1px solid #333', paddingBottom: '1rem' }}>
+                                    <div style={{ display: 'flex', gap: '1rem' }}>
+                                        <div style={{ width: '80px', height: '80px', background: 'var(--grid)', border: '1px dashed var(--text-dim)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                            {target.pfpUrl ? (
+                                                <img src={target.pfpUrl} alt="Target" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                            ) : (
+                                                <span className="mono text-dim" style={{ fontSize: '0.6rem' }}>NO_IMG</span>
+                                            )}
+                                        </div>
+                                        <div>
+                                            <div className="mono" style={{ marginBottom: '0.2rem' }}>HANDLE: <span className="text-tanz">@{target.username}</span></div>
+                                            <div className="mono" style={{ marginBottom: '0.2rem', fontSize: '0.8rem' }}>FID: <span className="text-dim">{target.fid}</span></div>
+                                            {target.verifiedAddresses && target.verifiedAddresses.length > 0 && (
+                                                <div className="mono" style={{ marginBottom: '0.2rem', fontSize: '0.7rem' }}>
+                                                    <span className="text-dim">WALLETS:</span>
+                                                    {target.verifiedAddresses.map((addr: string) => (
+                                                        <div
+                                                            key={addr}
+                                                            className="text-tanz"
+                                                            style={{ cursor: 'pointer', marginLeft: '10px' }}
+                                                            onClick={() => navigator.clipboard.writeText(addr)}
+                                                            title="Click to Copy"
+                                                        >
+                                                            {addr.slice(0, 6)}...{addr.slice(-4)}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                            <div className="mono" style={{ marginBottom: '0.2rem' }}>
+                                                STATUS: <span className={target.status === 'TRACKING_ACTIVE' ? "text-coral blink" : "text-dim"}>{target.status}</span>
+                                            </div>
+                                            <div className="mono" style={{ fontSize: '0.8rem' }}>LAST: <span className="text-dim">{formatTimeAgo(target.lastPing)}</span></div>
+                                        </div>
+                                    </div>
+
+                                    {/* Mini Trade Log per Target */}
+                                    <div style={{ marginTop: '0.5rem', paddingLeft: '96px' }}>
+                                        {target.recentTrades?.slice(0, 3).map((t: Trade, i: number) => (
+                                            <div key={i} style={{ fontSize: '0.7rem' }} className="mono">
+                                                <span className={t.type === 'BUY' ? 'text-coral' : 'text-tanz'}>[{t.type}]</span> {t.amount} {t.token} <span className="text-dim">{formatTimeAgo(Date.now() - t.timestamp)}</span>
+                                            </div>
+                                        ))}
+                                    </div>
                                 </div>
-                            ))}
-                            {!targetData && <div className="text-dim">SCANNING_CHAIN...</div>}
-                        </div>
+                            ))
+                        ) : (
+                            <div className="mono text-dim">NO_TARGETS_ACTIVE</div>
+                        )}
                     </div>
                 </section>
 
                 {/* RIGHT: VAULT CONTROLS */}
                 <section className="panel" style={{ borderColor: 'var(--tanzanite)' }}>
                     <h2 className="text-tanz" style={{ marginTop: 0 }}>VAULT_CONTROLS</h2>
+
+                    {/* WALLET CARD */}
+                    <div style={{ background: 'rgba(106, 90, 205, 0.1)', padding: '1rem', borderLeft: '2px solid var(--tanzanite)', marginBottom: '2rem' }}>
+                        <h3 className="mono" style={{ margin: '0 0 0.5rem 0', fontSize: '1rem' }}>OPERATOR_WALLET</h3>
+                        <div className="text-coral mono" style={{ cursor: 'pointer', fontSize: '1.2rem', marginBottom: '0.5rem' }} onClick={copyAddress}>
+                            {targetData?.operatorWallet?.address ?
+                                `${targetData.operatorWallet.address.slice(0, 6)}...${targetData.operatorWallet.address.slice(-4)}` :
+                                "CONNECTING..."}
+                            {copied && <span style={{ marginLeft: '10px', color: '#00ff00', fontSize: '0.8rem' }}>[COPIED]</span>}
+                        </div>
+                        <div className="mono text-tanz">
+                            {targetData?.operatorWallet?.balance || "0.00"} ETH
+                        </div>
+                    </div>
 
                     <div style={{ margin: '2rem 0' }}>
                         <label className="mono" style={{ display: 'block', marginBottom: '0.5rem' }}>INJECT_ETH_LIQUIDITY</label>
